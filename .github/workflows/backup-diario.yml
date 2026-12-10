@@ -1,0 +1,40 @@
+# Backup diário automático do banco Supabase.
+# Só roda em repositório PRIVADO (veja o aviso abaixo).
+# Configure em Settings > Secrets and variables > Actions:
+#   SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY
+# Os arquivos ficam em Actions > (execução) > Artifacts por 90 dias.
+name: Backup diário
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # 03:00 no horário de Brasília
+  workflow_dispatch: {}
+
+# SEGURANÇA: em repositório PÚBLICO, os arquivos (Artifacts) de uma execução
+# podem ser baixados por outras pessoas. Por isso este backup só roda quando
+# o repositório é privado. Enquanto for público, use o backup pela tela ou
+# "npm run backup" no seu computador.
+
+jobs:
+  backup:
+    if: github.event.repository.private
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sistema/package-lock.json
+      - run: npm ci
+        working-directory: sistema
+      - run: npm run backup
+        working-directory: sistema
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: karbo-backup-${{ github.run_id }}
+          path: sistema/backups/*.json
+          retention-days: 90
